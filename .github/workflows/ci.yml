@@ -7,10 +7,12 @@ on:
 
 env:
   CARGO_TERM_COLOR: always
-  # Locally, `target/` is a symlink onto native Linux disk because /mnt/e is a slow 9p
-  # mount (see .cargo/config.toml). A runner has no such symlink; setting the variable
-  # explicitly keeps both environments writing to the same relative path.
-  CARGO_TARGET_DIR: target
+  # CARGO_TARGET_DIR is deliberately NOT set. `anchor build` runs `cargo build-sbf` from
+  # inside each program's folder, and cargo reads a relative CARGO_TARGET_DIR from the
+  # current folder, so `target` sent the .so to programs/<name>/target/deploy instead of
+  # the workspace's target/deploy, where the integration tests look for it. Left unset,
+  # every workspace member builds into the workspace's own target/ (the same place the
+  # local symlink in .cargo/config.toml points at).
   SOLANA_VERSION: v3.1.10
   ANCHOR_VERSION: 1.1.2
 
@@ -53,10 +55,13 @@ jobs:
           sh -c "$(curl -sSfL https://release.anza.xyz/${SOLANA_VERSION}/install)"
           echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
 
+      # Built from source: the prebuilt binary path makes avm check its build provenance
+      # through GitHub's API without a token, and shared runners get 403 (rate limited)
+      # often enough to fail the job before anything of ours runs.
       - name: Install Anchor
         run: |
           cargo install --git https://github.com/coral-xyz/anchor avm --locked --force
-          avm install "${ANCHOR_VERSION}"
+          avm install "${ANCHOR_VERSION}" --from-source
           avm use "${ANCHOR_VERSION}"
 
       - name: Clippy (program)
