@@ -55,10 +55,13 @@ jobs:
           sh -c "$(curl -sSfL https://release.anza.xyz/${SOLANA_VERSION}/install)"
           echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
 
+      # Built from source: the prebuilt binary path makes avm check its build provenance
+      # through GitHub's API without a token, and shared runners get 403 (rate limited)
+      # often enough to fail the job before anything of ours runs.
       - name: Install Anchor
         run: |
           cargo install --git https://github.com/coral-xyz/anchor avm --locked --force
-          avm install "${ANCHOR_VERSION}"
+          avm install "${ANCHOR_VERSION}" --from-source
           avm use "${ANCHOR_VERSION}"
 
       - name: Clippy (program)
